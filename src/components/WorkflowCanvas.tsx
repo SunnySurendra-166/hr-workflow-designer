@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import ReactFlow, {
   Background,
   Controls,
@@ -6,78 +6,85 @@ import ReactFlow, {
   useNodesState,
   useEdgesState,
 } from "reactflow";
-
-import type { Connection, Edge } from "reactflow";
-
 import "reactflow/dist/style.css";
-
-import StartNode from "./nodes/StartNode";
-import TaskNode from "./nodes/TaskNode";
-import ApprovalNode from "./nodes/ApprovalNode";
 
 import Sidebar from "./Sidebar";
 import NodeFormPanel from "./NodeFormPanel";
 import SimulationPanel from "./SimulationPanel";
 
+import StartNode from "./nodes/StartNode";
+import TaskNode from "./nodes/TaskNode";
+import ApprovalNode from "./nodes/ApprovalNode";
+import AutomatedNode from "./nodes/AutomatedNode";
+import EndNode from "./nodes/EndNode";
+
 import { v4 as uuidv4 } from "uuid";
 
+// 🔥 NODE TYPES
 const nodeTypes = {
   start: StartNode,
   task: TaskNode,
   approval: ApprovalNode,
+  automated: AutomatedNode,
+  end: EndNode,
 };
 
+// 🔥 INITIAL DATA
 const initialNodes = [
   {
     id: "1",
-    position: { x: 250, y: 100 },
-    data: { label: "Start Process" },
     type: "start",
+    position: { x: 250, y: 50 },
+    data: { label: "Start Process" },
   },
 ];
 
-const initialEdges: Edge[] = [];
+const initialEdges: any[] = [];
 
 export default function WorkflowCanvas() {
-  const reactFlowWrapper = useRef<HTMLDivElement | null>(null);
-
   const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges);
+
   const [selectedNode, setSelectedNode] = useState<any>(null);
 
+  const reactFlowWrapper = useRef<any>(null);
+
+  // 🔥 CONNECT EDGES
   const onConnect = useCallback(
-    (params: Connection) => {
-      setEdges((eds) => addEdge(params, eds));
-    },
-    [setEdges]
+    (params: any) => setEdges((eds) => addEdge(params, eds)),
+    []
   );
 
+  // 🔥 NODE CLICK
   const onNodeClick = (_: any, node: any) => {
     setSelectedNode(node);
   };
 
+  // 🔥 UPDATE NODE
   const updateNode = (updatedNode: any) => {
     setNodes((nds) =>
-      nds.map((n) => (n.id === updatedNode.id ? updatedNode : n))
+      nds.map((node) =>
+        node.id === updatedNode.id ? updatedNode : node
+      )
     );
   };
 
-  const onDragOver = (event: React.DragEvent) => {
+  // 🔥 DRAG OVER
+  const onDragOver = (event: any) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
   };
 
-  const onDrop = (event: React.DragEvent) => {
+  // 🔥 DROP NODE
+  const onDrop = (event: any) => {
     event.preventDefault();
 
     const type = event.dataTransfer.getData("application/reactflow");
     if (!type) return;
 
-    const bounds = reactFlowWrapper.current?.getBoundingClientRect();
-
     const position = {
-      x: event.clientX - (bounds?.left || 0),
-      y: event.clientY - (bounds?.top || 0),
+      x: event.clientX - 200,
+      y: event.clientY,
     };
 
     const newNode = {
@@ -90,10 +97,22 @@ export default function WorkflowCanvas() {
     setNodes((nds) => nds.concat(newNode));
   };
 
+  // 🔥 VALIDATION ENGINE
+  const validateWorkflow = () => {
+    const hasStart = nodes.some((n) => n.type === "start");
+    if (!hasStart) return "Start node missing";
+
+    if (edges.length === 0) return "No connections found";
+
+    return null;
+  };
+
   return (
     <div style={{ display: "flex", height: "100vh" }}>
+      {/* LEFT SIDEBAR */}
       <Sidebar />
 
+      {/* CANVAS */}
       <div
         style={{ flexGrow: 1 }}
         ref={reactFlowWrapper}
@@ -115,12 +134,18 @@ export default function WorkflowCanvas() {
         </ReactFlow>
       </div>
 
+      {/* FORM PANEL */}
       <NodeFormPanel
         selectedNode={selectedNode}
         onUpdate={updateNode}
       />
 
-      <SimulationPanel nodes={nodes} edges={edges} />
+      {/* SIMULATION PANEL */}
+      <SimulationPanel
+        nodes={nodes}
+        edges={edges}
+        validateWorkflow={validateWorkflow}
+      />
     </div>
   );
 }
