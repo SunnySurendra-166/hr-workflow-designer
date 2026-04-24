@@ -1,113 +1,66 @@
-import {
-  ReactFlow,
-  Background,
-  Controls,
-  addEdge,
-  useEdgesState,
-  useNodesState,
-} from "reactflow";
-import "reactflow/dist/style.css";
-
-import { useCallback, useRef, useState } from "react";
-import { v4 as uuidv4 } from "uuid";
-
+import ReactFlow, { addEdge, Background } from "reactflow";
+import { useState } from "react";
 import Sidebar from "./Sidebar";
-import NodeFormPanel from "./panels/NodeFormPanel";
 import SimulationPanel from "./panels/SimulationPanel";
-
-import StartNode from "./nodes/StartNode";
-import TaskNode from "./nodes/TaskNode";
-import ApprovalNode from "./nodes/ApprovalNode";
+import NodeFormPanel from "./panels/NodeFormPanel";
 import AutomatedNode from "./nodes/AutomatedNode";
 import EndNode from "./nodes/EndNode";
 
 const nodeTypes = {
-  start: StartNode,
-  task: TaskNode,
-  approval: ApprovalNode,
   automated: AutomatedNode,
   end: EndNode,
 };
 
 export default function WorkflowCanvas() {
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+  const [nodes, setNodes] = useState<any[]>([]);
+  const [edges, setEdges] = useState<any[]>([]);
   const [selectedNode, setSelectedNode] = useState<any>(null);
 
-  const reactFlowWrapper = useRef<any>(null);
+  const onConnect = (params: any) => setEdges((eds) => addEdge(params, eds));
 
-  const onConnect = useCallback(
-    (params: any) => setEdges((eds) => addEdge(params, eds)),
-    []
-  );
-
-  const onDragOver = (event: any) => {
-    event.preventDefault();
+  const onDragStart = (event: any, nodeType: string) => {
+    event.dataTransfer.setData("type", nodeType);
   };
 
   const onDrop = (event: any) => {
-    event.preventDefault();
-    const type = event.dataTransfer.getData("application/reactflow");
-
-    if (!type) return;
-
-    const position = {
-      x: event.clientX - 200,
-      y: event.clientY,
-    };
+    const type = event.dataTransfer.getData("type");
 
     const newNode = {
-      id: uuidv4(),
+      id: Date.now().toString(),
       type,
-      position,
-      data: { label: `${type} node` },
+      position: { x: 200, y: 100 },
+      data: { label: type }
     };
 
-    setNodes((nds) => nds.concat(newNode));
-  };
-
-  const onNodeClick = (_: any, node: any) => {
-    setSelectedNode(node);
-  };
-
-  const updateNode = (updatedNode: any) => {
-    setNodes((nds) =>
-      nds.map((n) => (n.id === updatedNode.id ? updatedNode : n))
-    );
+    setNodes((nds) => [...nds, newNode]);
   };
 
   const validateWorkflow = () => {
-    if (!nodes.some((n) => n.type === "start")) return "Start node missing";
+    if (!nodes.some(n => n.type === "start")) return "Start node missing";
     if (edges.length === 0) return "No connections";
     return null;
   };
 
   return (
     <div style={{ display: "flex", height: "100vh" }}>
-      <Sidebar />
+      <Sidebar onDragStart={onDragStart} />
 
-      <div
-        style={{ flexGrow: 1 }}
-        ref={reactFlowWrapper}
-        onDrop={onDrop}
-        onDragOver={onDragOver}
-      >
+      <div style={{ flex: 1 }} onDrop={onDrop} onDragOver={(e) => e.preventDefault()}>
         <ReactFlow
           nodes={nodes}
           edges={edges}
-          nodeTypes={nodeTypes}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
           onConnect={onConnect}
-          onNodeClick={onNodeClick}
-          fitView
+          nodeTypes={nodeTypes}
+          onNodeClick={(_, node) => setSelectedNode(node)}
         >
           <Background />
-          <Controls />
         </ReactFlow>
       </div>
 
-      <NodeFormPanel selectedNode={selectedNode} onUpdate={updateNode} />
+      <NodeFormPanel selectedNode={selectedNode} updateNode={(id: any, data: any) => {
+        setNodes(nodes.map(n => n.id === id ? { ...n, data } : n));
+      }} />
+
       <SimulationPanel nodes={nodes} edges={edges} validateWorkflow={validateWorkflow} />
     </div>
   );

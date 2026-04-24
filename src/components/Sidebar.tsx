@@ -1,18 +1,18 @@
-const onDragStart = (event: any, nodeType: string) => {
-  event.dataTransfer.setData("application/reactflow", nodeType);
-  event.dataTransfer.effectAllowed = "move";
-};
-
-export default function Sidebar() {
+export default function Sidebar({ onDragStart }: any) {
   return (
-    <aside style={{ width: 200, padding: 10, borderRight: "1px solid #ddd" }}>
+    <div style={{ padding: 10 }}>
       <h3>Nodes</h3>
 
-      <div draggable onDragStart={(e) => onDragStart(e, "start")}>Start Node</div>
-      <div draggable onDragStart={(e) => onDragStart(e, "task")}>Task Node</div>
-      <div draggable onDragStart={(e) => onDragStart(e, "approval")}>Approval Node</div>
-      <div draggable onDragStart={(e) => onDragStart(e, "automated")}>Automated Node</div>
-      <div draggable onDragStart={(e) => onDragStart(e, "end")}>End Node</div>
-    </aside>
+      {["start","task","approval","automated","end"].map(type => (
+        <div
+          key={type}
+          draggable
+          onDragStart={(e) => onDragStart(e, type)}
+          style={{ marginBottom: 10, border: "1px solid #333", padding: 5 }}
+        >
+          {type} Node
+        </div>
+      ))}
+    </div>
   );
 }
